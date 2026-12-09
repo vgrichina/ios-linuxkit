@@ -114,6 +114,7 @@ typedef struct {
     // -1: write-locked
     // >0: read-locked with this many readers
     atomic_int val;
+    atomic_int writers_waiting; // writers retrying in __write_wrlock
     const char *file;
     int line;
     int pid;
@@ -128,6 +129,7 @@ static inline void wrlock_init(wrlock_t *lock) {
 #endif
     if (pthread_rwlock_init(&lock->l, pattr)) __builtin_trap();
     lock->val = lock->line = lock->pid = 0;
+    lock->writers_waiting = 0;
     lock->file = NULL;
 }
 
@@ -170,12 +172,19 @@ static inline void __write_wrlock(wrlock_t *lock, const char *file, int line) {
     // eventually win a trylock. Back off from 1us to a steady 100us sleep;
     // never fall back to blocking pthread_rwlock_wrlock().
     long pause_ns = 1000;
+    bool waiting = false;
     while (pthread_rwlock_trywrlock(&lock->l) != 0) {
+        if (!waiting) {
+            atomic_fetch_add(&lock->writers_waiting, 1);
+            waiting = true;
+        }
         const struct timespec pause = { .tv_sec = 0, .tv_nsec = pause_ns };
         nanosleep(&pause, NULL);
         if (pause_ns < 100000)
             pause_ns *= 2;
     }
+    if (waiting)
+        atomic_fetch_sub(&lock->writers_waiting, 1);
     assert(lock->val == 0);
     lock->val = -1;
     lock->file = file;

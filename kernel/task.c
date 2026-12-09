@@ -227,6 +227,16 @@ void task_run_current() {
             pthread_exit(NULL);
         }
         struct mem *mem = self->mem;
+        // Threads that run guest code drop and retake the read lock at every
+        // timer exit, so with three or more of them the read holds overlap
+        // and a writer (mmap, munmap) retrying trywrlock never gets in. Wait
+        // up to about 2 ms for a waiting writer; the bound keeps a writer
+        // that waits on this thread from deadlocking.
+        for (int spins = 0; spins < 200 &&
+                atomic_load_explicit(&mem->lock.writers_waiting, memory_order_relaxed) > 0; spins++) {
+            const struct timespec pause = { .tv_sec = 0, .tv_nsec = 10000 };
+            nanosleep(&pause, NULL);
+        }
         read_wrlock(&mem->lock);
 #ifdef GUEST_ARM64
         tlb_attach(tlb, &mem->mmu);
