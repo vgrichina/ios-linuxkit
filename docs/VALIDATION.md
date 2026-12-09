@@ -55,6 +55,7 @@ This builds release and debug variants. Treat compiler errors, assembler errors 
 | Cooperative local-copy example | `CC=clang make test-arm64-offload-local-copy` | Test-only actual-dispatcher/VFS handler: 51 modes each on realfs/fakefs, exclusive new output, partial retention, allocations/metadata/I/O/cancellation/cleanup and work limits. No disk-latency or Apple claim. |
 | Native offload setup | `CC=clang make test-arm64-offload-setup` | Actual-source Linux handler/POSIX adapters; allocation/pipe/thread/spawn rollback, reference/CWD/process preservation, short output, CLOEXEC and low-host-fd cases. Not Darwin app evidence or bounded I/O. |
 | Procfs/exit stress | `CC=clang make test-arm64-proc-exit-race` | Actual-archive lock-order/high-PID lookup checks, native stress and two 25s guest runs with 16 forkers, six proc/ps readers, verified progress and shutdown. |
+| Init exit from a thread | `CC=musl-gcc make test-arm64-exit-from-thread` | Init forks a child, then a second thread calls `exit(3)`; the emulator must exit with status 3 within 30s. Use a musl compiler: a static glibc `pthread_create` fails in the guest on `clone3`. |
 | Release runtime | `make test-arm64-runtime-coverage` | Shell, package manager, C fixtures and language runtimes. |
 | Debug runtime | `make test-arm64-runtime-coverage-debug` | Same suite with the debug binary. |
 | CLI corner cases | `make test-arm64-cli-corner-smoke` | TUI, DNS, HTTPS, Git, Docker probes and command-line packages. |

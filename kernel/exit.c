@@ -173,7 +173,9 @@ noreturn void do_exit(int status) {
 
         // notify parent that we died
         struct task *parent = leader->parent;
-        if (parent == NULL && current->pid != 1) {
+        // Test the leader: when another thread of init's group exits last,
+        // pid_get_task(1) is init's own leader and must not become its parent.
+        if (parent == NULL && leader->pid != 1) {
             // Non-init process with no parent - try to find one
             // This can happen during reparenting or if parent exited first
             parent = pid_get_task(1); // Reparent to init
@@ -186,7 +188,7 @@ noreturn void do_exit(int status) {
             printk("GUEST_SHUTDOWN: pid=%d leader=%d status=%d (no parent)\n",
                    current->pid, leader->pid, status);
             if (exit_hook != NULL)
-                exit_hook(current, status);
+                exit_hook(leader, status);
             halt_system();
         } else {
             leader->zombie = true;
